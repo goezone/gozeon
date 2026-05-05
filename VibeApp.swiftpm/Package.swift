@@ -17,7 +17,7 @@ let package = Package(
             name: "VibeApp",
             targets: ["VibeApp"],
             bundleIdentifier: "com.goseongju.VibeApp",
-            teamIdentifier: "",
+            teamIdentifier: "U479BS6GL6",
             displayVersion: "1.0",
             bundleVersion: "1",
             appIcon: .placeholder(icon: .rocket),
@@ -34,7 +34,8 @@ let package = Package(
             ],
             capabilities: [
                 .fileAccess(.userSelectedFiles, mode: .readOnly),
-                .calendars(purposeString: "Access calendar to display your schedules in VibeApp")
+                .calendars(purposeString: "Access calendar to display your schedules in VibeApp"),
+                .photoLibrary(purposeString: "Access your photo library to select and display your vision board images")
             ]
         )
     ],

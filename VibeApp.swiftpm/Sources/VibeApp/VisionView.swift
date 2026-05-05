@@ -186,7 +186,7 @@ struct VisionView: View {
                                         .cornerRadius(16)
                                 }
                             }
-                            .onChange(of: selectedItems) { newItems in
+                            .onChange(of: selectedItems) { oldItems, newItems in
                                 loadAndSaveImages(from: newItems)
                             }
                             
