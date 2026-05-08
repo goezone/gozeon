@@ -41,16 +41,19 @@ struct VisionAlbumView: View {
                                             .frame(minWidth: 0, maxWidth: .infinity)
                                             .aspectRatio(1, contentMode: .fill)
                                             .clipped()
+                                            .contentShape(Rectangle()) // 터치 영역 확보
                                         
                                         Button(action: {
                                             deleteImage(filename: filename)
                                         }) {
                                             Image(systemName: "trash.circle.fill")
+                                                .font(.title2)
                                                 .foregroundColor(.red)
                                                 .background(Circle().fill(Color.white))
                                         }
-                                        .padding(4)
+                                        .padding(8)
                                     }
+                                    .cornerRadius(8)
                                 }
                             }
                         }

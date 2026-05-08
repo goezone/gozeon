@@ -3,24 +3,24 @@ import SwiftUI
 struct MainTabView: View {
     var body: some View {
         TabView {
-            RoutineView()
+            MergedHomeView()
                 .tabItem {
-                    Label("행동 관리", systemImage: "checkmark.square.fill")
+                    Label("HOME", systemImage: "house.fill")
                 }
             
             FinanceView()
                 .tabItem {
-                    Label("자산 관리", systemImage: "chart.pie.fill")
+                    Label("ASSET", systemImage: "creditcard.fill")
+                }
+            
+            CalendarTabView()
+                .tabItem {
+                    Label("CALENDAR", systemImage: "calendar")
                 }
             
             VisionView()
                 .tabItem {
-                    Label("비전 보드", systemImage: "eye.fill")
-                }
-            
-            NewsletterView()
-                .tabItem {
-                    Label("인사이트", systemImage: "newspaper.fill")
+                    Label("VISION", systemImage: "target")
                 }
         }
     }

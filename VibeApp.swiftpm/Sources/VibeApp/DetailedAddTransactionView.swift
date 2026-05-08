@@ -21,6 +21,12 @@ struct DetailedAddTransactionView: View {
     @State private var showingAddCategoryAlert = false
     @State private var newCategoryName = ""
     
+    @FocusState private var focusedField: Field?
+    
+    enum Field {
+        case category, note
+    }
+    
     private var currentCategories: [String] {
         let str: String
         switch type {
@@ -45,7 +51,8 @@ struct DetailedAddTransactionView: View {
             ZStack {
                 Theme.pureBlack.ignoresSafeArea()
                 
-                VStack(spacing: 20) {
+                ScrollView {
+                    VStack(spacing: 20) {
                     // 수익/지출 토글
                     Picker("Type", selection: $type) {
                         Text("지출").tag(TransactionType.expense)
@@ -60,85 +67,115 @@ struct DetailedAddTransactionView: View {
                         }
                     }
                     
-                    // 금액 표시 (계산기 입력 결과)
-                    Text(formattedAmount)
-                        .font(.system(size: 60, weight: .bold))
-                        .foregroundColor(type == .expense ? .red : Theme.neonGreen)
+                        // 금액 표시 (계산기 입력 결과)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(formattedAmount)
+                                .font(.system(size: 60, weight: .bold))
+                                .foregroundColor(type == .expense ? .red : Theme.neonGreen)
+                                .minimumScaleFactor(0.5)
+                                .lineLimit(1)
+                            
+                            Text("원")
+                                .font(.headline)
+                                .foregroundColor(.gray)
+                        }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding()
                         .background(Theme.darkCard)
                         .cornerRadius(12)
                         .padding(.horizontal)
+                        .onTapGesture {
+                            focusedField = nil
+                        }
                     
-                    // 세부 입력 항목
-                    Form {
-                        Section {
-                            DatePicker("Date", selection: $date, displayedComponents: .date)
+                        // 세부 입력 항목
+                        VStack(spacing: 12) {
+                            DatePicker("날짜", selection: $date, displayedComponents: .date)
+                                .padding()
+                                .background(Theme.darkCard)
+                                .cornerRadius(12)
                             
-                            HStack {
-                                Text("Category")
-                                    .foregroundColor(.white)
-                                Spacer()
-                                TextField("Enter or select", text: $category)
-                                    .multilineTextAlignment(.trailing)
-                                    .foregroundColor(Theme.neonGreen)
-                                
-                                Menu {
-                                    ForEach(currentCategories, id: \.self) { cat in
-                                        Button(cat) { category = cat }
-                                    }
-                                } label: {
-                                    Image(systemName: "list.bullet.indent")
-                                        .foregroundColor(Theme.neonGreen)
-                                }
-                            }
-                            
-                            ScrollView(.horizontal, showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: 12) {
                                 HStack {
-                                    ForEach(currentCategories, id: \.self) { cat in
-                                        Button(action: { category = cat }) {
-                                            Text(cat)
-                                                .font(.caption)
-                                                .padding(.horizontal, 10)
-                                                .padding(.vertical, 5)
-                                                .background(category == cat ? Theme.neonGreen.opacity(0.3) : Color.gray.opacity(0.2))
-                                                .foregroundColor(category == cat ? Theme.neonGreen : .white)
-                                                .cornerRadius(12)
+                                    Text("카테고리")
+                                        .foregroundColor(.white)
+                                    Spacer()
+                                    TextField("입력 또는 선택", text: $category)
+                                        .focused($focusedField, equals: .category)
+                                        .multilineTextAlignment(.trailing)
+                                        .foregroundColor(Theme.neonGreen)
+                                    
+                                    Menu {
+                                        ForEach(currentCategories, id: \.self) { cat in
+                                            Button(cat) { category = cat }
                                         }
-                                        .contextMenu {
-                                            Button(role: .destructive) {
-                                                deleteCategory(cat)
-                                            } label: {
-                                                Label("삭제", systemImage: "trash")
+                                    } label: {
+                                        Image(systemName: "list.bullet.indent")
+                                            .foregroundColor(Theme.neonGreen)
+                                    }
+                                }
+                                
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack {
+                                        ForEach(currentCategories, id: \.self) { cat in
+                                            Button(action: { category = cat }) {
+                                                Text(cat)
+                                                    .font(.caption)
+                                                    .padding(.horizontal, 10)
+                                                    .padding(.vertical, 5)
+                                                    .background(category == cat ? Theme.neonGreen.opacity(0.3) : Color.gray.opacity(0.2))
+                                                    .foregroundColor(category == cat ? Theme.neonGreen : .white)
+                                                    .cornerRadius(12)
+                                            }
+                                            .contextMenu {
+                                                Button(role: .destructive) {
+                                                    deleteCategory(cat)
+                                                } label: {
+                                                    Label("삭제", systemImage: "trash")
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
+                            .padding()
+                            .background(Theme.darkCard)
+                            .cornerRadius(12)
                             
-                            Picker("Asset", selection: $assetMethod) {
-                                ForEach(assetMethods, id: \.self) {
-                                    Text($0)
+                            VStack(spacing: 12) {
+                                Picker("결제 수단", selection: $assetMethod) {
+                                    ForEach(assetMethods, id: \.self) {
+                                        Text($0)
+                                    }
+                                }
+                                .pickerStyle(.menu)
+                                
+                                Divider().background(Color.gray.opacity(0.3))
+                                
+                                // 내역(메모) 필드 - 더 잘 보이게 강조
+                                HStack {
+                                    Image(systemName: "pencil")
+                                        .foregroundColor(.gray)
+                                    TextField("무엇에 쓰셨나요? (예: 점심 식사, 커피)", text: $note)
+                                        .focused($focusedField, equals: .note)
+                                        .foregroundColor(.white)
                                 }
                             }
-                            
-                            TextField("Note (e.g. 피자, 배달 등)", text: $note)
+                            .padding()
+                            .background(Theme.darkCard)
+                            .cornerRadius(12)
                         }
-                        .listRowBackground(Theme.darkCard)
-                        .foregroundColor(.white)
-                    }
-                    .scrollContentBackground(.hidden)
-                    .frame(maxHeight: 250)
+                        .padding(.horizontal)
                     
                     // 커스텀 키패드 (계산기 형태)
                     CustomKeypad(input: $amountString)
                         .padding(.horizontal)
                     
-                    Spacer()
+                    Spacer(minLength: 50)
                 }
+                .padding(.vertical)
             }
+        }
             .navigationTitle(transactionToEdit == nil ? "거래 내역 추가" : "거래 내역 수정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -155,6 +192,14 @@ struct DetailedAddTransactionView: View {
                     }
                     .foregroundColor(Theme.neonGreen)
                     .fontWeight(.bold)
+                }
+                
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        focusedField = nil
+                    }
+                    .foregroundColor(Theme.neonGreen)
                 }
             }
             .onAppear {

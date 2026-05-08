@@ -37,6 +37,21 @@ final class TransactionRecord {
 // SwiftData Store Extension
 extension RoutineStore {
     // RoutineStore를 AppStore 개념으로 확장하여 Transaction도 같은 컨테이너에서 관리
-    // Schema에 TransactionRecord 추가 필요.
-    // 기존 ModelContainer 초기화 시 다중 모델 지원하도록 수정이 필요합니다.
+}
+
+@Model
+final class AssetItem {
+    var id: UUID
+    var name: String
+    var principal: Double
+    var currentValue: Double
+    var category: String
+    
+    init(name: String, principal: Double, currentValue: Double, category: String) {
+        self.id = UUID()
+        self.name = name
+        self.principal = principal
+        self.currentValue = currentValue
+        self.category = category
+    }
 }

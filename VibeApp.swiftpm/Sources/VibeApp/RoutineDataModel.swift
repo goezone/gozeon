@@ -7,13 +7,15 @@ final class RoutineRecord {
     var id: String // yyyy-MM-dd format for unique daily record
     var date: Date
     var completedRoutines: [String]
+    var emotions: [String] // Store EmotionVibe raw values
     
-    init(date: Date = Date(), completedRoutines: [String] = []) {
+    init(date: Date = Date(), completedRoutines: [String] = [], emotions: [String] = []) {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         self.id = formatter.string(from: date)
         self.date = date
         self.completedRoutines = completedRoutines
+        self.emotions = emotions
     }
 }
 
@@ -32,7 +34,7 @@ class RoutineStore {
             // let config = ModelConfiguration(schema: schema, url: url)
             // container = try ModelContainer(for: schema, configurations: [config])
             
-            let schema = Schema([RoutineRecord.self, TransactionRecord.self, TaskItem.self])
+            let schema = Schema([RoutineRecord.self, TransactionRecord.self, TaskItem.self, DiaryEntry.self, AssetItem.self])
             let config = ModelConfiguration(schema: schema)
             
             do {

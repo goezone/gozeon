@@ -15,6 +15,7 @@ struct RoutineView: View {
     @State private var isAddingRoutine: Bool = false
     @State private var showingEditGoalAlert = false
     @State private var showingNextGoalAlert = false
+    @State private var showingVibePicker = false
     @State private var newGoalInput = ""
     
     // 오늘의 기록을 가져오거나 생성
@@ -26,10 +27,15 @@ struct RoutineView: View {
         if let record = records.first(where: { $0.id == todayId }) {
             return record
         } else {
-            let newRecord = RoutineRecord(date: Date(), completedRoutines: [])
+            let newRecord = RoutineRecord(date: Date(), completedRoutines: [], emotions: [])
             modelContext.insert(newRecord)
             return newRecord
         }
+    }
+    
+    private var achievementRate: Double {
+        guard !routines.isEmpty else { return 0 }
+        return Double(todayRecord.completedRoutines.count) / Double(routines.count)
     }
     
     var body: some View {
@@ -58,7 +64,56 @@ struct RoutineView: View {
                             .cornerRadius(12)
                         }
                         
+                        // 오늘의 바이브 (감정 + 성취도)
+                        Button(action: { showingVibePicker = true }) {
+                            HStack(spacing: 16) {
+                                VibeCell(
+                                    selectedEmotions: todayRecord.emotions.compactMap { EmotionVibe(rawValue: $0) },
+                                    achievementRate: achievementRate
+                                )
+                                
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("오늘의 바이브 기록")
+                                        .font(.headline)
+                                        .foregroundColor(.white)
+                                    
+                                    if todayRecord.emotions.isEmpty {
+                                        Text("오늘의 감정을 기록하고 지층을 쌓으세요.")
+                                            .font(.caption)
+                                            .foregroundColor(.gray)
+                                    } else {
+                                        Text(todayRecord.emotions.joined(separator: ", "))
+                                            .font(.caption)
+                                            .foregroundColor(Theme.neonGreen)
+                                    }
+                                }
+                                
+                                Spacer()
+                                
+                                Image(systemName: "hand.tap.fill")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                            }
+                            .padding()
+                            .background(Theme.darkCard)
+                            .cornerRadius(12)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(Theme.neonGreen.opacity(0.3), lineWidth: todayRecord.emotions.isEmpty ? 1 : 0)
+                            )
+                        }
+                        
+                        if !todayRecord.emotions.isEmpty {
+                            VibeAffirmationView(
+                                emotions: todayRecord.emotions.compactMap { EmotionVibe(rawValue: $0) },
+                                achievementRate: achievementRate
+                            )
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                        }
+                        
                         RoutineGridView(routines: routines, records: records)
+                        
+                        BehaviorCalendarView()
                         
                         // 미달성 루틴 경고
                         if todayRecord.completedRoutines.count < routines.count && !routines.isEmpty {
@@ -176,6 +231,9 @@ struct RoutineView: View {
             .toolbarBackground(.visible, for: .navigationBar)
             .onAppear {
                 loadRoutines()
+            }
+            .sheet(isPresented: $showingVibePicker) {
+                DailyVibeSelectionView(record: todayRecord)
             }
             .alert("1주일 뒤 목표 수정", isPresented: $showingEditGoalAlert) {
                 TextField("목표", text: $newGoalInput)

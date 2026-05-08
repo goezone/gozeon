@@ -21,43 +21,52 @@ struct TotalProgressView: View {
     private let lifeTotalWeeks = 5200 // 100년 * 52주
     
     // Helpers
-    private func getOpacityForDay(dayIndex: Int) -> Double {
+    private func getColorForDay(dayIndex: Int) -> Color {
         let dayDate = Calendar.current.date(byAdding: .day, value: dayIndex, to: yearStartDate)!
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         let dateStr = formatter.string(from: dayDate)
         
-        if dayDate > Date() { return 0.05 } // 미래
+        if dayDate > Date() { return Color.gray.opacity(0.1) } // 미래
         
         if let record = routineRecords.first(where: { $0.id == dateStr }) {
-            let completed = record.completedRoutines.count
-            if completed == 0 { return 0.1 }
-            let opacity = min(1.0, Double(completed) / 5.0)
-            return max(0.2, opacity)
+            if let emotionStr = record.emotions.first, let emotion = EmotionVibe(rawValue: emotionStr) {
+                return emotion.color.opacity(record.completedRoutines.count > 0 ? 1.0 : 0.4)
+            }
+            return Theme.neonGreen.opacity(record.completedRoutines.count > 0 ? 0.6 : 0.2)
         }
-        return 0.1 // 과거인데 기록 없음
+        return Color.gray.opacity(0.2) // 과거인데 기록 없음
     }
     
-    private func getOpacityForWeek(weekIndex: Int) -> Double {
+    private func getColorForWeek(weekIndex: Int) -> Color {
         let weekStartDate = Calendar.current.date(byAdding: .weekOfYear, value: weekIndex, to: twelveYearStartDate)!
         let weekEndDate = Calendar.current.date(byAdding: .day, value: 6, to: weekStartDate)!
         
-        if weekStartDate > Date() { return 0.05 } // 미래
+        if weekStartDate > Date() { return Color.gray.opacity(0.1) } // 미래
         
         let recordsInWeek = routineRecords.filter { record in
             record.date >= weekStartDate && record.date <= weekEndDate
         }
-        let completedCount = recordsInWeek.reduce(0) { $0 + $1.completedRoutines.count }
-        if completedCount == 0 { return 0.1 }
         
-        let opacity = min(1.0, Double(completedCount) / totalRoutinesPerWeek)
-        return max(0.2, opacity)
+        // 해당 주에 가장 많이 기록된 감정 찾기
+        let allEmotions = recordsInWeek.flatMap { $0.emotions }
+        if let mostFrequent = allEmotions.reduce(into: [:], { $0[$1, default: 0] += 1 }).max(by: { $0.value < $1.value })?.key,
+           let emotion = EmotionVibe(rawValue: mostFrequent) {
+            return emotion.color
+        }
+        
+        let completedCount = recordsInWeek.reduce(0) { $0 + $1.completedRoutines.count }
+        if completedCount > 0 {
+            return Theme.neonGreen.opacity(min(1.0, Double(completedCount) / totalRoutinesPerWeek))
+        }
+        
+        return Color.gray.opacity(0.2)
     }
     
-    private func getOpacityForLifeWeek(weekIndex: Int) -> Double {
+    private func getColorForLifeWeek(weekIndex: Int) -> Color {
         let weekDate = Calendar.current.date(byAdding: .weekOfYear, value: weekIndex, to: birthDate)!
-        if weekDate > Date() { return 0.05 } // 미래
-        return 0.5 // 살아온 날들은 중간 밝기의 네온그린으로 통일
+        if weekDate > Date() { return Color.gray.opacity(0.1) } // 미래
+        return Theme.neonGreen.opacity(0.4)
     }
     
     @State private var selectedTab: Int = 0 // 0: 1년, 1: 12년, 2: 인생
@@ -143,7 +152,7 @@ struct TotalProgressView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 20), spacing: 4) {
                 ForEach(0..<totalDaysInYear, id: \.self) { index in
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(Theme.neonGreen.opacity(index < animatedCount ? getOpacityForDay(dayIndex: index) : 0))
+                        .fill(index < animatedCount ? getColorForDay(dayIndex: index) : Color.clear)
                         .aspectRatio(1, contentMode: .fit)
                 }
             }
@@ -170,7 +179,7 @@ struct TotalProgressView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 26), spacing: 4) {
                 ForEach(0..<twelveYearTotalWeeks, id: \.self) { index in
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(Theme.neonGreen.opacity(index < animatedCount ? getOpacityForWeek(weekIndex: index) : 0))
+                        .fill(index < animatedCount ? getColorForWeek(weekIndex: index) : Color.clear)
                         .aspectRatio(1, contentMode: .fit)
                 }
             }
@@ -197,7 +206,7 @@ struct TotalProgressView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 26), spacing: 2) {
                 ForEach(0..<lifeTotalWeeks, id: \.self) { index in
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(Theme.neonGreen.opacity(index < animatedCount ? getOpacityForLifeWeek(weekIndex: index) : 0))
+                        .fill(index < animatedCount ? getColorForLifeWeek(weekIndex: index) : Color.clear)
                         .aspectRatio(1, contentMode: .fit)
                 }
             }

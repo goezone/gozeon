@@ -173,11 +173,11 @@ struct VisionView: View {
                                 if let image = randomImage {
                                     Image(uiImage: image)
                                         .resizable()
-                                        .scaledToFill()
-                                        .frame(height: 200)
+                                        .aspectRatio(16/9, contentMode: .fill)
                                         .frame(maxWidth: .infinity)
                                         .clipped()
                                         .cornerRadius(16)
+                                        .contentShape(Rectangle())
                                 } else {
                                     Rectangle()
                                         .fill(Color.gray.opacity(0.3))
@@ -331,7 +331,39 @@ struct VisionView: View {
                             .cornerRadius(16)
                         }
                         
-                        Spacer()
+                        // 4. 나를 위한 영감 (뉴스레터 병합)
+                        VStack(alignment: .leading, spacing: 16) {
+                            HStack {
+                                Text("나의 비전을 위한 영감")
+                                    .font(.headline)
+                                    .foregroundColor(.white)
+                                Spacer()
+                                NavigationLink(destination: NewsletterView()) {
+                                    Text("더 보기")
+                                        .font(.caption)
+                                        .foregroundColor(Theme.neonGreen)
+                                }
+                            }
+                            
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("리테일 상업 공간의 진화: 왜 경험형 매장인가?")
+                                    .font(.subheadline.bold())
+                                    .foregroundColor(.white)
+                                Text("단순 판매를 넘어 브랜드 경험을 제공하는 공간의 수익 구조 분석...")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                                    .lineLimit(1)
+                            }
+                            .padding()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.white.opacity(0.05))
+                            .cornerRadius(12)
+                        }
+                        .padding()
+                        .background(Theme.darkCard)
+                        .cornerRadius(16)
+                        
+                        Spacer(minLength: 40)
                     }
                     .padding()
                 }

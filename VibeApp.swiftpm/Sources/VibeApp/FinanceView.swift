@@ -5,6 +5,7 @@ struct FinanceView: View {
     @State private var selectedTab = 0
     @State private var isShowingAddTransaction = false
     @Query(sort: \TransactionRecord.date, order: .reverse) private var transactions: [TransactionRecord]
+    @Query private var routineRecords: [RoutineRecord]
     
     var body: some View {
         NavigationStack {
@@ -27,7 +28,7 @@ struct FinanceView: View {
                         DailyTransactionView(transactions: transactions)
                             .tag(0)
                         
-                        CalendarTransactionView(transactions: transactions)
+                        AssetCalendarView(transactions: transactions)
                             .tag(1)
                         
                         StatsTransactionView(transactions: transactions)
@@ -64,6 +65,9 @@ struct FinanceView: View {
                                 .font(.caption)
                                 .foregroundColor(Theme.neonGreen)
                         }
+                        
+                        // 심리적 자산 리포트 (감정-지출 상관관계)
+                        VibeFinanceInsightView(transactions: transactions, routineRecords: routineRecords)
                     }
                     .padding()
                 }
@@ -254,9 +258,17 @@ struct FinanceView_Previews: PreviewProvider {
 
 struct AssetStatusView: View {
     let transactions: [TransactionRecord]
+    @Query private var assetItems: [AssetItem]
+    @Environment(\.modelContext) private var modelContext
+    
     @AppStorage("assetTargetGoal") private var assetTargetGoal: Double = 40000000
     @State private var showGoalAlert = false
     @State private var newGoalInput = ""
+    
+    @State private var showAddAssetAlert = false
+    @State private var newAssetName = ""
+    @State private var newAssetPrincipal = ""
+    @State private var newAssetCurrent = ""
     
     var totalAssets: Double {
         transactions.filter { $0.type == .assetAddition }.reduce(0) { $0 + $1.amount }
@@ -338,6 +350,70 @@ struct AssetStatusView: View {
             .background(Theme.darkCard)
             .cornerRadius(16)
             
+            // 자산 변동 내역
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("자산 변동 내역")
+                        .font(.headline)
+                        .foregroundColor(.white)
+                    Spacer()
+                    Button(action: { showAddAssetAlert = true }) {
+                        Image(systemName: "plus")
+                            .foregroundColor(Theme.neonGreen)
+                    }
+                }
+                
+                if assetItems.isEmpty {
+                    Text("등록된 자산이 없습니다.")
+                        .font(.caption)
+                        .foregroundColor(.gray)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            ForEach(assetItems) { asset in
+                                let roi = asset.principal > 0 ? ((asset.currentValue - asset.principal) / asset.principal) * 100 : 0
+                                let isPositive = roi >= 0
+                                
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(asset.name)
+                                            .font(.subheadline.bold())
+                                            .foregroundColor(.white)
+                                        Text("원금: \(asset.principal, specifier: "%.0f")원")
+                                            .font(.caption2)
+                                            .foregroundColor(.gray)
+                                    }
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 4) {
+                                        Text("\(asset.currentValue, specifier: "%.0f")원")
+                                            .font(.subheadline.bold())
+                                            .foregroundColor(isPositive ? .red : .blue) // 한국 주식 시장 관례 (빨강 상승)
+                                        Text("\(isPositive ? "+" : "")\(roi, specifier: "%.2f")%")
+                                            .font(.caption2)
+                                            .foregroundColor(isPositive ? .red : .blue)
+                                    }
+                                }
+                                .padding()
+                                .background(Color.white.opacity(0.05))
+                                .cornerRadius(8)
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        modelContext.delete(asset)
+                                    } label: {
+                                        Label("삭제", systemImage: "trash")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding()
+            .background(Theme.darkCard)
+            .cornerRadius(16)
+            
             Spacer()
         }
         .padding()
@@ -353,5 +429,93 @@ struct AssetStatusView: View {
         } message: {
             Text("새로운 목표 자산 금액을 입력하세요.")
         }
+        .alert("자산 추가", isPresented: $showAddAssetAlert) {
+            TextField("자산명 (예: 삼성전자)", text: $newAssetName)
+            TextField("매수 원금", text: $newAssetPrincipal)
+                .keyboardType(.numberPad)
+            TextField("현재 가치", text: $newAssetCurrent)
+                .keyboardType(.numberPad)
+            Button("취소", role: .cancel) {
+                newAssetName = ""
+                newAssetPrincipal = ""
+                newAssetCurrent = ""
+            }
+            Button("추가") {
+                if let principal = Double(newAssetPrincipal), let current = Double(newAssetCurrent), !newAssetName.isEmpty {
+                    let newAsset = AssetItem(name: newAssetName, principal: principal, currentValue: current, category: "기타")
+                    modelContext.insert(newAsset)
+                    newAssetName = ""
+                    newAssetPrincipal = ""
+                    newAssetCurrent = ""
+                }
+            }
+        }
+    }
+}
+
+struct VibeFinanceInsightView: View {
+    let transactions: [TransactionRecord]
+    let routineRecords: [RoutineRecord]
+    
+    var body: some View {
+        if let insight = generateInsight() {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "brain.head.profile")
+                    Text("심리적 자산 리포트")
+                        .font(.caption.bold())
+                }
+                .foregroundColor(Theme.neonGreen)
+                
+                Text(insight)
+                    .font(.caption)
+                    .foregroundColor(.white)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.neonGreen.opacity(0.1))
+                    .cornerRadius(8)
+            }
+            .padding(.top, 8)
+        }
+    }
+    
+    private func generateInsight() -> String? {
+        // 최근 30일 데이터 분석
+        let thirtyDaysAgo = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
+        let recentTransactions = transactions.filter { $0.date >= thirtyDaysAgo && $0.type == .expense }
+        
+        // 감정별 지출 합계 계산
+        var emotionSpending: [EmotionVibe: Double] = [:]
+        
+        for tx in recentTransactions {
+            let dateStr = formatDate(tx.date)
+            if let record = routineRecords.first(where: { $0.id == dateStr }) {
+                for emotionStr in record.emotions {
+                    if let emotion = EmotionVibe(rawValue: emotionStr) {
+                        emotionSpending[emotion, default: 0] += tx.amount
+                    }
+                }
+            }
+        }
+        
+        if let angerSpending = emotionSpending[.anger], angerSpending > 100000 {
+            return "사용자님은 '분노' 상태일 때 지출이 늘어나는 경향이 있습니다. 감정이 격할 때는 결제창을 닫고 명상을 먼저 하세요. 사운즈 한남 건립이 늦어질 수 있습니다."
+        }
+        
+        if let sadnessSpending = emotionSpending[.sadness], sadnessSpending > 150000 {
+            return "슬픔을 소비로 달래고 계시지는 않나요? 오늘의 지출은 일시적인 위안일 뿐입니다. 기록을 통해 마음의 지층을 먼저 다져보세요."
+        }
+        
+        if let emptySpending = emotionSpending[.empty], emptySpending > 50000 {
+            return "공허함을 채우기 위한 무의미한 소비가 포착되었습니다. 소비 대신 루틴 완수를 통해 성취감으로 마음을 채워보세요."
+        }
+        
+        return nil
+    }
+    
+    private func formatDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
     }
 }
